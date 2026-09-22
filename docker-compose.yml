@@ -15,6 +15,8 @@ services:
   gateway:
     build: ./gateway
     container_name: omrix-gateway
+    environment:
+      - JAVA_TOOL_OPTIONS=-Dio.netty.resolver.dns.ipv6.mode=ipv4_only
     ports:
       - "8080:8080"
     depends_on:

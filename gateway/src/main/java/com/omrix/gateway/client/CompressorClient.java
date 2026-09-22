@@ -4,6 +4,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 @Component
@@ -22,5 +24,22 @@ public class CompressorClient {
                 .retrieve()
                 .bodyToMono(Map.class)
                 .block();
+    }
+
+    @SuppressWarnings("unchecked")
+    public List<Double> embed(String text) {
+        Map<String, Object> response = webClient.post()
+                .uri("/embed")
+                .bodyValue(Map.of("text", text))
+                .retrieve()
+                .bodyToMono(Map.class)
+                .block();
+
+        List<Object> rawVector = (List<Object>) response.get("vector");
+        List<Double> vector = new ArrayList<>();
+        for (Object value : rawVector) {
+            vector.add(((Number) value).doubleValue());
+        }
+        return vector;
     }
 }
