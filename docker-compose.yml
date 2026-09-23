@@ -9,6 +9,8 @@ services:
   compressor:
     build: ./compressor
     container_name: omrix-compressor
+    environment:
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
     ports:
       - "8000:8000"
 

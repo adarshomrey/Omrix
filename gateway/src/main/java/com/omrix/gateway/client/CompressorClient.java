@@ -40,6 +40,16 @@ public class CompressorClient {
         for (Object value : rawVector) {
             vector.add(((Number) value).doubleValue());
         }
-        return vector;
+               return vector;
+    }
+
+    public String generate(String prompt) {
+        Map<String, Object> response = webClient.post()
+                .uri("/generate")
+                .bodyValue(Map.of("prompt", prompt))
+                .retrieve()
+                .bodyToMono(Map.class)
+                .block();
+        return (String) response.get("response");
     }
 }

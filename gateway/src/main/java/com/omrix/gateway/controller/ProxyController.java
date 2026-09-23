@@ -43,12 +43,12 @@ public class ProxyController {
             );
         }
 
-        // Cache miss: Phase 5 will call the real LLM here instead of this placeholder.
-        String placeholderResponse = "PLACEHOLDER_RESPONSE (real LLM call comes in Phase 5)";
-        cacheService.save(new CacheEntry(compressedPrompt, vector, placeholderResponse));
+                    // Cache miss: Compressor ke /generate endpoint se asli Gemini response mangwao.
+            String llmResponse = compressorClient.generate(compressedPrompt);
+            cacheService.save(new CacheEntry(compressedPrompt, vector, llmResponse));
 
         return Map.of(
-                "response", placeholderResponse,
+                "response", llmResponse,
                 "source", "llm",
                 "compressed", compressedPrompt,
                 "tokens_original", compressResult.get("original_tokens"),
