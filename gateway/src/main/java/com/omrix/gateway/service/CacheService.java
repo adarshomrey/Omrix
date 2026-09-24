@@ -16,7 +16,7 @@ public class CacheService {
 
     private static final String CACHE_KEY_PREFIX = "omrix:cache:";
     private static final String CACHE_KEYS_SET = "omrix:cache:keys";
-    private static final double SIMILARITY_THRESHOLD = 0.95;
+    private static final double SIMILARITY_THRESHOLD = 0.92;
 
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
