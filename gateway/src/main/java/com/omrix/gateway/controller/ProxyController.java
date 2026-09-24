@@ -3,6 +3,7 @@ package com.omrix.gateway.controller;
 import com.omrix.gateway.client.CompressorClient;
 import com.omrix.gateway.model.CacheEntry;
 import com.omrix.gateway.service.CacheService;
+import com.omrix.gateway.service.MetricsService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -23,10 +24,12 @@ public class ProxyController {
 
     private final CompressorClient compressorClient;
     private final CacheService cacheService;
+    private final MetricsService metricsService;
 
-    public ProxyController(CompressorClient compressorClient, CacheService cacheService) {
+    public ProxyController(CompressorClient compressorClient, CacheService cacheService, MetricsService metricsService) {
         this.compressorClient = compressorClient;
         this.cacheService = cacheService;
+        this.metricsService = metricsService;
     }
 
     @PostMapping("/proxy")
@@ -34,7 +37,6 @@ public class ProxyController {
         String requestId = UUID.randomUUID().toString().substring(0, 8);
         long startTime = System.currentTimeMillis();
 
-        // 1. Input validation — empty/missing prompt ko yahin rok do
         Object promptObj = body.get("prompt");
         if (promptObj == null || ((String) promptObj).isBlank()) {
             logger.warn("[{}] Rejected request: empty or missing prompt", requestId);
@@ -45,20 +47,18 @@ public class ProxyController {
         String prompt = (String) promptObj;
 
         try {
-            // 2. Compress
             Map<String, Object> compressResult = compressorClient.compress(prompt);
             String compressedPrompt = (String) compressResult.get("compressed");
-            Object tokensOriginal = compressResult.get("original_tokens");
-            Object tokensCompressed = compressResult.get("compressed_tokens");
+            long tokensOriginal = ((Number) compressResult.get("original_tokens")).longValue();
+            long tokensCompressed = ((Number) compressResult.get("compressed_tokens")).longValue();
 
-            // 3. Embed
             List<Double> vector = compressorClient.embed(compressedPrompt);
 
-            // 4. Cache check
             Optional<CacheEntry> cached = cacheService.findSimilar(vector);
 
             if (cached.isPresent()) {
                 long latency = System.currentTimeMillis() - startTime;
+                metricsService.recordCacheHit(tokensOriginal, tokensCompressed);
                 logger.info("[{}] CACHE HIT | tokens {}->{} | latency {}ms",
                         requestId, tokensOriginal, tokensCompressed, latency);
 
@@ -73,11 +73,11 @@ public class ProxyController {
                 ));
             }
 
-            // 5. Cache miss: real LLM call
             String llmResponse = compressorClient.generate(compressedPrompt);
             cacheService.save(new CacheEntry(compressedPrompt, vector, llmResponse));
 
             long latency = System.currentTimeMillis() - startTime;
+            metricsService.recordCacheMiss(tokensOriginal, tokensCompressed);
             logger.info("[{}] CACHE MISS -> LLM | tokens {}->{} | latency {}ms",
                     requestId, tokensOriginal, tokensCompressed, latency);
 
