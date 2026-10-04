@@ -1,10 +1,13 @@
 package com.omrix.gateway.controller;
 
 import com.omrix.gateway.service.MetricsService;
+
+import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@CrossOrigin(originPatterns = "http://localhost:*")
 public class MetricsController {
 
     private final MetricsService metricsService;

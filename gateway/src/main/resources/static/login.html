@@ -1,0 +1,151 @@
+
+cat > /mnt/user-data/outputs/login.html << 'EOF'
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Omrix — Pay for the answer once</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f3ec;--card:#fffdf9;--line:#e4ded2;--ink:#1c1917;--mu:#6b655c;--am:#e8a317;--amd:#a84f08;--ok:#2f7d4f;--no:#b4472f}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:radial-gradient(900px 500px at 88% -10%,rgba(232,163,23,.16),transparent 60%),var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,sans-serif;min-height:100vh}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.mono,.log{font-family:'JetBrains Mono',ui-monospace,monospace}
+.nav{max-width:1240px;margin:0 auto;padding:22px 32px;display:flex;align-items:center;justify-content:space-between}
+.logo{display:flex;align-items:center;gap:9px;font-weight:600;font-size:18px;color:var(--ink);text-decoration:none}
+.nav nav a{margin-left:26px;color:var(--mu);text-decoration:none;font-size:14px}
+.nav nav a:hover{color:var(--ink)}
+.wrap{max-width:1240px;margin:0 auto;padding:24px 32px 64px;display:grid;grid-template-columns:1fr 420px;gap:72px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 12px;font-size:12.5px;color:var(--mu)}
+.pill i{width:7px;height:7px;border-radius:50%;background:var(--am)}
+h1{font:400 clamp(44px,5.4vw,68px)/1.02 'Instrument Serif',Georgia,serif;letter-spacing:-.02em;margin:18px 0 14px}
+h1 em{color:var(--amd)}
+.lead{max-width:520px;color:var(--mu);font-size:17px;margin:0 0 28px}
+.viz,.log,.card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 2px rgba(60,40,10,.05),0 12px 32px rgba(60,40,10,.07)}
+.viz{padding:20px 22px;max-width:540px}
+.vl{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mu)}
+.vl b{font:500 12px 'JetBrains Mono',monospace;color:var(--ink)}
+.bars{margin:8px 0 4px}
+.bars i{display:block;height:8px;border-radius:4px;margin:7px 0;width:var(--w);background:#ddd5c4}
+.b2 i{background:var(--am);transform-origin:left;animation:grow 6s ease-in-out infinite}
+.b2 i:nth-child(2){animation-delay:.15s}.b2 i:nth-child(3){animation-delay:.3s}
+@keyframes grow{0%{transform:scaleX(0)}22%,86%{transform:scaleX(1)}100%{transform:scaleX(0)}}
+.arrow{margin:6px 0;font-size:12px;color:var(--mu)}
+.arrow em{font-style:normal;background:#fbe9c2;color:var(--amd);border-radius:999px;padding:1px 9px;margin-left:6px;font-weight:600}
+.path{position:relative;display:flex;align-items:center;margin-top:16px;padding-top:16px;border-top:1px dashed var(--line)}
+.path span{font-size:12px;border:1px solid var(--line);border-radius:6px;padding:3px 9px;background:#fff;white-space:nowrap}
+.path .hit{border-color:var(--ok);color:var(--ok);font-weight:500}
+.path u{flex:1;height:1px;background:var(--line);margin:0 6px}
+.path s{position:absolute;top:calc(50% + 8px);left:0;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:var(--am);animation:go 3.2s ease-in-out infinite}
+@keyframes go{0%{left:0;opacity:0}10%,90%{opacity:1}100%{left:calc(100% - 8px);opacity:0}}
+.stats{display:flex;gap:34px;margin:26px 0 0}
+.stats b{display:block;font:500 22px 'JetBrains Mono',monospace}
+.stats span{font-size:12.5px;color:var(--mu)}
+.log{margin-top:22px;max-width:540px;padding:12px 16px;height:178px;overflow:hidden;font-size:12.5px;line-height:1.75;white-space:pre}
+.log div{animation:in .4s ease}
+@keyframes in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.log .i{font-style:italic;color:var(--mu)}.log .ok{color:var(--ok)}.log .no{color:var(--no)}
+.card{padding:32px}
+.card h2{font:400 30px 'Instrument Serif',Georgia,serif;margin:0 0 4px}
+.sub{margin:0 0 20px;color:var(--mu)}
+label{display:block;margin:14px 0 6px;font-size:13px;font-weight:500}
+input{width:100%;padding:11px 12px;background:#fff;border:1px solid var(--line);border-radius:8px;color:var(--ink);font:inherit}
+input:focus{border-color:var(--ink);outline:none}
+input::placeholder{color:#9b9488}
+button{font:inherit;cursor:pointer}
+.btn1,.btn2{width:100%;padding:11px 14px;border-radius:8px;font-weight:600}
+.btn1{margin-top:20px;background:var(--am);color:var(--ink);border:1px solid #cf9010}
+.btn1:hover{background:#f0ad22}
+.btn2{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn2:hover{border-color:var(--mu)}
+.or{display:flex;align-items:center;gap:10px;margin:16px 0;color:var(--mu);font-size:12px}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.fine{margin:18px 0 0;font-size:12px;color:var(--mu);text-align:center}
+.fine a,.ck a{color:var(--ink)}
+.ck{position:fixed;z-index:5;left:50%;bottom:20px;transform:translateX(-50%);width:min(680px,calc(100% - 32px));display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;box-shadow:0 12px 40px rgba(60,40,10,.18);font-size:13px}
+.ck[hidden]{display:none}.ck span{flex:1}
+.ck .btn1,.ck .btn2{width:auto;margin:0;padding:6px 14px}
+@media(max-width:980px){.wrap{grid-template-columns:1fr;gap:40px}.viz,.log{display:none}.nav nav{display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<header class="nav">
+  <a class="logo" href="#"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="#e8a317"/><path d="M7 8h12v3H7zm0 7h7v3H7z" fill="#1c1917"/></svg>Omrix</a>
+  <nav><a href="#">Docs</a><a href="#">Pricing</a><a href="#">GitHub</a></nav>
+</header>
+
+<div class="wrap">
+  <section>
+    <span class="pill"><i></i>Prompt compression + semantic cache</span>
+    <h1>Pay for the answer <em>once.</em></h1>
+    <p class="lead">Omrix sits between your app and the LLM. It trims every prompt and answers repeat questions straight from cache — same quality, a fraction of the tokens.</p>
+
+    <div class="viz" aria-hidden="true">
+      <div class="vl"><span>Your prompt</span><b>642 tokens</b></div>
+      <div class="bars"><i style="--w:100%"></i><i style="--w:93%"></i><i style="--w:97%"></i><i style="--w:68%"></i></div>
+      <div class="arrow">↓ compressed<em>−44%</em></div>
+      <div class="vl"><span>Sent to the model</span><b>361 tokens</b></div>
+      <div class="bars b2"><i style="--w:58%"></i><i style="--w:50%"></i><i style="--w:42%"></i></div>
+      <div class="path"><span>Client</span><u></u><span>Omrix</span><u></u><span class="hit">Cache hit · 34ms</span><s></s></div>
+    </div>
+
+    <div class="stats">
+      <div><b id="s1">0</b><span>tokens sent</span></div>
+      <div><b id="s2">0</b><span>tokens saved</span></div>
+      <div><b id="s3">$0.00</b><span>cost saved</span></div>
+    </div>
+    <div class="log" id="log" role="log" aria-label="Sample gateway log"></div>
+  </section>
+
+  <main class="card">
+    <h2>Welcome back</h2>
+    <p class="sub">Sign in to your gateway dashboard</p>
+    <form id="f">
+      <label for="em">Email</label>
+      <input id="em" type="email" autocomplete="email" placeholder="you@company.com" required>
+      <label for="pw">Password</label>
+      <input id="pw" type="password" autocomplete="current-password" placeholder="••••••••" required minlength="4">
+      <button class="btn1" type="submit">Sign in</button>
+    </form>
+    <div class="or"><span>or</span></div>
+    <button class="btn2" id="gh" type="button">Continue with GitHub</button>
+    <p class="fine">By signing in you agree to our <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy Policy</a>.</p>
+  </main>
+</div>
+
+<div class="ck" id="ck" role="dialog" aria-label="Cookie consent" hidden>
+  <span>We use cookies to keep you signed in and understand usage. See our <a href="privacy.html">Privacy Policy</a>.</span>
+  <button class="btn2" data-c="reject">Reject</button>
+  <button class="btn1" data-c="accept">Accept</button>
+</div>
+
+<script>
+const $=i=>document.getElementById(i),rnd=(a,b)=>Math.floor(a+Math.random()*(b-a+1));
+let sent=48210,saved=31877;
+function paint(){$('s1').textContent=sent.toLocaleString();$('s2').textContent=saved.toLocaleString();$('s3').textContent='$'+(saved/1000*.003).toFixed(2)}
+setInterval(()=>{sent+=rnd(3,19);saved+=rnd(8,31);paint()},900);paint();
+
+const seq=[['i','checking similarity against 1,284 cached entries…'],['','POST /proxy  "explain OAuth PKCE flow"'],['','compress   188 → 121 tokens'],['i','cosine sim 0.97 — cache hit, skipping LLM call'],['ok','cache      HIT · 34ms · $0.00'],['','POST /proxy  "write unit tests for parseInvoice()"'],['','compress   903 → 498 tokens'],['i','cosine sim 0.52 — below threshold, forwarding'],['no','cache      MISS · gemini 1.9s']];
+let k=0;
+function tick(){const l=$('log'),d=document.createElement('div');d.className=seq[k][0];d.textContent=seq[k][1];l.appendChild(d);while(l.children.length>7)l.firstChild.remove();k=(k+1)%seq.length}
+tick();setInterval(tick,1100);
+
+/* fake sign-in (no backend) — sets the flag the chat app checks */
+function enter(e){try{localStorage.setItem('omrix_user',JSON.stringify({email:e,name:e.split('@')[0],joinedAt:Date.now()}))}catch(_){}location.href='index.html'}
+$('f').onsubmit=e=>{e.preventDefault();enter($('em').value.trim())};
+$('gh').onclick=()=>enter('octocat@github.com');
+
+const ck=$('ck');let seen=null;try{seen=localStorage.getItem('omrix_cookie')}catch(_){}
+if(!seen)ck.hidden=false;
+ck.onclick=e=>{const c=e.target.dataset.c;if(!c)return;try{localStorage.setItem('omrix_cookie',c)}catch(_){}ck.hidden=true};
+</script>
+</body>
+</html>
+EOF
+cd /mnt/user-data/outputs && sed -i 's/#0d0d0f/#f6f3ec/g;s/#e8e8ea/#1c1917/g;s/#c9c9ce/#3d3832/g;s/#9a9aa2/#6b655c/g' privacy.html terms.html && grep -c "Pay for the answer" login.html && grep -c "f6f3ec" privacy.html terms.html

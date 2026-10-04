@@ -1,33 +1,32 @@
-import hashlib
-import math
-import re
+import os
+import logging
 from typing import List
+from google import genai
+from google.genai import types
 
-VECTOR_DIM = 128
+logger = logging.getLogger("omrix.embedding_service")
 
+# Environment variable se API key uthao (kabhi hardcode nahi karna)
+_api_key = os.environ.get("GEMINI_API_KEY")
+_client = genai.Client(api_key=_api_key)
 
-def _stable_hash(word: str, dim: int) -> int:
-    """A deterministic hash so the same word always maps to the same bucket."""
-    digest = hashlib.md5(word.encode("utf-8")).hexdigest()
-    return int(digest, 16) % dim
+EMBED_MODEL = "gemini-embedding-001"
+VECTOR_DIM = 768  # MRL-truncated dimension — chhota rakha hai storage/speed ke liye
 
 
 def text_to_vector(text: str, dim: int = VECTOR_DIM) -> List[float]:
     """
-    Lightweight 'bag of words' embedding using the hashing trick.
-    Not as accurate as a real ML embedding model, but free, offline,
-    and good enough to detect near-duplicate / very similar prompts.
+    Asli semantic embedding, Gemini ke multilingual model se.
+    Hindi aur English mein pucha gaya same-meaning sawal
+    vector space mein close aata hai — isliye caching cross-language
+    kaam karta hai, sirf exact-word-matching nahi.
     """
-    words = re.findall(r"[a-zA-Z0-9]+", text.lower())
-    vector = [0.0] * dim
+    if not _api_key:
+        raise ValueError("GEMINI_API_KEY environment variable set nahi hai")
 
-    for word in words:
-        bucket = _stable_hash(word, dim)
-        vector[bucket] += 1.0
-
-    # Normalize to unit length so cosine similarity behaves consistently
-    magnitude = math.sqrt(sum(v * v for v in vector))
-    if magnitude > 0:
-        vector = [v / magnitude for v in vector]
-
-    return vector
+    result = _client.models.embed_content(
+        model=EMBED_MODEL,
+        contents=text,
+        config=types.EmbedContentConfig(output_dimensionality=dim),
+    )
+    return list(result.embeddings[0].values)
