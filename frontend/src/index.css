@@ -1,10 +1,10 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg: #1f1e1d;
-  --color-sidebar: #181716;
-  --color-surface: #2a2927;
-  --color-bubble-user: #333230;
+  --color-bg: #000000;
+  --color-sidebar: #0a0a0a;
+  --color-surface: #141414;
+  --color-bubble-user: #1c1c1c;
   --color-gold: #f2b84b;
   --color-violet: #8b7ff5;
   --color-text: #ececea;

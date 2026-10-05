@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { useChatStore, groupLabel } from './store/useChatStore'
 import { useSettingsStore } from './store/useSettingsStore'
 import { useToastStore } from './store/useToastStore'
+import { useTerminalStore } from './store/useTerminalStore'
 import { fetchMetrics, callProxy } from './lib/api'
 import { renderMarkdown } from './lib/markdown'
 import { Plus, Search, Menu, X, Loader2, Check, Zap, Sparkles, Settings } from 'lucide-react'
 import SettingsModal from './components/SettingsModal'
 import Toasts from './components/Toasts'
+import TerminalPanel from './components/TerminalPanel'
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -112,6 +114,7 @@ function ThinkingBox({ pending }) {
 export default function App() {
   useAppliedTheme()
   const toast = useToastStore((s) => s.push)
+  const termLog = useTerminalStore((s) => s.log)
 
   const {
     conversations,
@@ -162,9 +165,10 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [createConversation])
 
-    async function runExchange(prompt) {
+  async function runExchange(prompt) {
     addUserMessage(prompt)
     setPending({ phase: 'waiting' })
+    termLog(`$ POST /proxy "${prompt.length > 40 ? prompt.slice(0, 40) + '…' : prompt}"`)
 
     let ok, data
     try {
@@ -173,6 +177,7 @@ export default function App() {
       data = result.data
     } catch (err) {
       setPending(null)
+      termLog('error      could not reach gateway', 'miss')
       toast('Could not reach the server. Is Omrix running?', 'error')
       appendAssistantMessage({ role: 'assistant', text: 'Could not reach the server. Is Omrix running?', meta: null })
       return
@@ -180,11 +185,21 @@ export default function App() {
 
     if (!ok) {
       setPending(null)
+      termLog(`error      ${data.error || 'request failed'}`, 'miss')
       toast(data.error || 'Request failed', 'error')
       appendAssistantMessage({ role: 'assistant', text: data.error || 'Something went wrong.', meta: null })
       return
     }
 
+       termLog(`compress   ${data.tokens_original} → ${data.tokens_compressed} tokens`)
+    if (data.source === 'cache') {
+      termLog(`cache      HIT · ${data.latency_ms}ms · $0.00`, 'ok')
+    } else {
+      termLog(`cache      MISS · gemini ${(data.latency_ms / 1000).toFixed(1)}s`, 'miss')
+    }
+        const preview = data.response.replace(/\n/g, ' ').slice(0, 70)
+    termLog(`← 200 OK · response: "${preview}${data.response.length > 70 ? '…' : ''}"`)     
+    
     const steps = [
       `Compressing prompt (${data.tokens_original ?? '?'} → ${data.tokens_compressed ?? '?'} tokens)`,
       'Searching semantic cache…',
@@ -241,176 +256,180 @@ export default function App() {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="h-screen flex flex-col overflow-hidden">
       <Toasts />
       {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
 
-      {sidebarOpen && (
-        <div onClick={() => setSidebarOpen(false)} className="fixed inset-0 bg-black/50 z-20 md:hidden" />
-      )}
+      <div className="flex flex-1 overflow-hidden">
+        {sidebarOpen && (
+          <div onClick={() => setSidebarOpen(false)} className="fixed inset-0 bg-black/50 z-20 md:hidden" />
+        )}
 
-      <aside
-        className={`fixed md:static inset-y-0 left-0 z-30 w-[268px] flex-shrink-0 bg-sidebar border-r border-border flex flex-col transform transition-transform duration-200 ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-        } md:translate-x-0`}
-      >
-        <div className="p-4 flex items-center justify-between">
-          <div className="text-lg font-bold">
-            OM<span className="text-gold">R</span>IX
-          </div>
-          <button onClick={() => setSettingsOpen(true)} className="text-muted hover:text-text">
-            <Settings size={16} />
-          </button>
-        </div>
-
-        <button
-          onClick={() => {
-            createConversation()
-            setSidebarOpen(false)
-          }}
-          className="mx-3 mt-2 mb-2 px-3 py-2 rounded-lg border border-border text-sm font-semibold hover:bg-text/5 text-left flex items-center gap-2"
+        <aside
+          className={`fixed md:static inset-y-0 left-0 z-30 w-[268px] flex-shrink-0 bg-sidebar border-r border-border flex flex-col transform transition-transform duration-200 ${
+            sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+          } md:translate-x-0`}
         >
-          <Plus size={16} className="text-gold" /> New chat
-        </button>
-
-        <div className="mx-3 mb-2 relative">
-          <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
-          <input
-            ref={searchRef}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search… (Ctrl+K)"
-            className="w-full pl-8 pr-2 py-1.5 bg-bg border border-border rounded-lg text-[13px] outline-none focus:border-gold/40"
-          />
-        </div>
-
-        <div className="flex-1 overflow-y-auto px-2 max-h-[32vh]">
-          {order.map((g) =>
-            groups[g] ? (
-              <div key={g}>
-                <div className="text-[10.5px] font-mono uppercase tracking-wide text-muted px-2 pt-2 pb-1">{g}</div>
-                {groups[g].map((c) => (
-                  <div
-                    key={c.id}
-                    onClick={() => {
-                      selectConversation(c.id)
-                      setSidebarOpen(false)
-                    }}
-                    className={`group px-3 py-2 rounded-lg text-[13.5px] cursor-pointer flex justify-between items-center gap-2 ${
-                      c.id === activeId ? 'bg-gold/10 text-text' : 'text-muted hover:bg-text/5 hover:text-text'
-                    }`}
-                  >
-                    <span className="truncate flex-1">{c.title || 'New chat'}</span>
-                    <span
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        handleDelete(c.id)
-                      }}
-                      className="opacity-0 group-hover:opacity-100 text-muted hover:text-red-400"
-                    >
-                      <X size={13} />
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : null
-          )}
-        </div>
-
-        <div className="flex-1 md:hidden" />
-        <UsageWidget />
-      </aside>
-
-      <main className="flex-1 flex flex-col min-w-0">
-        <header className="px-4 md:px-6 py-4 border-b border-border flex items-center justify-between gap-3">
-          <button onClick={() => setSidebarOpen(true)} className="md:hidden p-1.5 border border-border rounded-lg">
-            <Menu size={18} />
-          </button>
-          <div className="text-sm text-muted font-mono truncate">Omrix / {active?.title || 'New chat'}</div>
-          <div className="text-xs text-muted font-mono flex items-center gap-2 flex-shrink-0">
-            <span className="w-2 h-2 rounded-full bg-gold animate-pulse" />
-            LIVE
-          </div>
-        </header>
-
-        <div
-          className="flex-1 overflow-y-auto p-4 md:p-6 flex flex-col gap-4 max-w-[760px] w-full mx-auto"
-          onClick={handleMessagesClick}
-        >
-          {!active || active.messages.length === 0 ? (
-            <div className="m-auto text-center max-w-[520px] w-full px-4">
-              <div className="text-2xl font-semibold mb-2">{greeting()}</div>
-              <div className="text-muted text-sm mb-6">Ask anything — repeat questions come back instantly from cache.</div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {SUGGESTIONS.map((s) => (
-                  <button
-                    key={s}
-                    onClick={() => runExchange(s)}
-                    className="text-left px-3.5 py-3 bg-surface border border-border rounded-xl text-[13px] hover:border-gold/35"
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
+          <div className="p-4 flex items-center justify-between">
+            <div className="text-lg font-bold">
+              OM<span className="text-gold">R</span>IX
             </div>
-          ) : (
-            active.messages.map((m, i) =>
-              m.role === 'user' ? (
-                <div key={i} className="flex justify-end">
-                  <div className="max-w-[78%] bg-bubble-user border border-violet/25 rounded-2xl rounded-br-md px-4 py-3 text-[15px]">
-                    {m.text}
-                  </div>
-                </div>
-              ) : (
-                <div key={i} className="flex flex-col items-start">
-                  <div
-                    className="max-w-[78%] bg-surface border border-border rounded-2xl rounded-bl-md px-4 py-3 text-[15px] prose-chat"
-                    dangerouslySetInnerHTML={{ __html: renderMarkdown(m.text) }}
-                  />
-                  {m.meta && (
-                    <div className="mt-1 text-[11px] font-mono text-muted flex items-center gap-2">
-                      <span
-                        className={`px-2 py-0.5 rounded-full font-semibold ${
-                          m.meta.source === 'cache'
-                            ? 'bg-gold/10 text-gold border border-gold/30'
-                            : 'bg-violet/10 text-violet border border-violet/30'
-                        }`}
-                      >
-                        {m.meta.source === 'cache' ? '⚡ cache hit' : '🔮 gemini'}
-                      </span>
-                      <span>{m.meta.latency_ms}ms</span>
-                      <button onClick={() => handleCopy(m.text)} className="hover:text-text">
-                        Copy
-                      </button>
-                      <button onClick={() => runExchange(active.messages[i - 1]?.text)} className="hover:text-text">
-                        Regenerate
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )
-            )
-          )}
-          <ThinkingBox pending={pending} />
-        </div>
-
-        <form onSubmit={handleSend} className="border-t border-border p-3 md:p-4">
-          <div className="max-w-[760px] mx-auto flex gap-2 bg-surface border border-border rounded-2xl px-4 py-2">
-            <input
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              className="flex-1 bg-transparent outline-none text-sm py-2"
-              placeholder="Message Omrix..."
-            />
-            <button disabled={isSending} className="bg-gold text-[#1f1e1d] font-bold text-sm px-4 rounded-lg disabled:opacity-40">
-              Send
+            <button onClick={() => setSettingsOpen(true)} className="text-muted hover:text-text">
+              <Settings size={16} />
             </button>
           </div>
-          <div className="text-center text-[11px] text-muted font-mono pt-2">
-            Omrix can make mistakes. Verify important information.
+
+          <button
+            onClick={() => {
+              createConversation()
+              setSidebarOpen(false)
+            }}
+            className="mx-3 mt-2 mb-2 px-3 py-2 rounded-lg border border-border text-sm font-semibold hover:bg-text/5 text-left flex items-center gap-2"
+          >
+            <Plus size={16} className="text-gold" /> New chat
+          </button>
+
+          <div className="mx-3 mb-2 relative">
+            <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
+            <input
+              ref={searchRef}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search… (Ctrl+K)"
+              className="w-full pl-8 pr-2 py-1.5 bg-bg border border-border rounded-lg text-[13px] outline-none focus:border-gold/40"
+            />
           </div>
-        </form>
-      </main>
+
+          <div className="flex-1 overflow-y-auto px-2 max-h-[32vh]">
+            {order.map((g) =>
+              groups[g] ? (
+                <div key={g}>
+                  <div className="text-[10.5px] font-mono uppercase tracking-wide text-muted px-2 pt-2 pb-1">{g}</div>
+                  {groups[g].map((c) => (
+                    <div
+                      key={c.id}
+                      onClick={() => {
+                        selectConversation(c.id)
+                        setSidebarOpen(false)
+                      }}
+                      className={`group px-3 py-2 rounded-lg text-[13.5px] cursor-pointer flex justify-between items-center gap-2 ${
+                        c.id === activeId ? 'bg-gold/10 text-text' : 'text-muted hover:bg-text/5 hover:text-text'
+                      }`}
+                    >
+                      <span className="truncate flex-1">{c.title || 'New chat'}</span>
+                      <span
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          handleDelete(c.id)
+                        }}
+                        className="opacity-0 group-hover:opacity-100 text-muted hover:text-red-400"
+                      >
+                        <X size={13} />
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : null
+            )}
+          </div>
+
+          <div className="flex-1 md:hidden" />
+          <UsageWidget />
+        </aside>
+
+        <main className="flex-1 flex flex-col min-w-0">
+          <header className="px-4 md:px-6 py-4 border-b border-border flex items-center justify-between gap-3">
+            <button onClick={() => setSidebarOpen(true)} className="md:hidden p-1.5 border border-border rounded-lg">
+              <Menu size={18} />
+            </button>
+            <div className="text-sm text-muted font-mono truncate">Omrix / {active?.title || 'New chat'}</div>
+            <div className="text-xs text-muted font-mono flex items-center gap-2 flex-shrink-0">
+              <span className="w-2 h-2 rounded-full bg-gold animate-pulse" />
+              LIVE
+            </div>
+          </header>
+
+          <div
+            className="flex-1 overflow-y-auto p-4 md:p-6 flex flex-col gap-4 max-w-[760px] w-full mx-auto"
+            onClick={handleMessagesClick}
+          >
+            {!active || active.messages.length === 0 ? (
+              <div className="m-auto text-center max-w-[520px] w-full px-4">
+                <div className="text-2xl font-semibold mb-2">{greeting()}</div>
+                <div className="text-muted text-sm mb-6">Ask anything — repeat questions come back instantly from cache.</div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {SUGGESTIONS.map((s) => (
+                    <button
+                      key={s}
+                      onClick={() => runExchange(s)}
+                      className="text-left px-3.5 py-3 bg-surface border border-border rounded-xl text-[13px] hover:border-gold/35"
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              active.messages.map((m, i) =>
+                m.role === 'user' ? (
+                  <div key={i} className="flex justify-end">
+                    <div className="max-w-[78%] bg-bubble-user border border-violet/25 rounded-2xl rounded-br-md px-4 py-3 text-[15px]">
+                      {m.text}
+                    </div>
+                  </div>
+                ) : (
+                  <div key={i} className="flex flex-col items-start">
+                    <div
+                      className="max-w-[78%] bg-surface border border-border rounded-2xl rounded-bl-md px-4 py-3 text-[15px] prose-chat"
+                      dangerouslySetInnerHTML={{ __html: renderMarkdown(m.text) }}
+                    />
+                    {m.meta && (
+                      <div className="mt-1 text-[11px] font-mono text-muted flex items-center gap-2">
+                        <span
+                          className={`px-2 py-0.5 rounded-full font-semibold ${
+                            m.meta.source === 'cache'
+                              ? 'bg-gold/10 text-gold border border-gold/30'
+                              : 'bg-violet/10 text-violet border border-violet/30'
+                          }`}
+                        >
+                          {m.meta.source === 'cache' ? '⚡ cache hit' : '🔮 gemini'}
+                        </span>
+                        <span>{m.meta.latency_ms}ms</span>
+                        <button onClick={() => handleCopy(m.text)} className="hover:text-text">
+                          Copy
+                        </button>
+                        <button onClick={() => runExchange(active.messages[i - 1]?.text)} className="hover:text-text">
+                          Regenerate
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )
+              )
+            )}
+            <ThinkingBox pending={pending} />
+          </div>
+
+          <form onSubmit={handleSend} className="border-t border-border p-3 md:p-4">
+            <div className="max-w-[760px] mx-auto flex gap-2 bg-surface border border-border rounded-2xl px-4 py-2">
+              <input
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                className="flex-1 bg-transparent outline-none text-sm py-2"
+                placeholder="Message Omrix..."
+              />
+              <button disabled={isSending} className="bg-gold text-[#1f1e1d] font-bold text-sm px-4 rounded-lg disabled:opacity-40">
+                Send
+              </button>
+            </div>
+            <div className="text-center text-[11px] text-muted font-mono pt-2">
+              Omrix can make mistakes. Verify important information.
+            </div>
+          </form>
+        </main>
+      </div>
+
+      <TerminalPanel />
     </div>
   )
 }
