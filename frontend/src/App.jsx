@@ -4,6 +4,7 @@ import { useSettingsStore } from './store/useSettingsStore'
 import { useToastStore } from './store/useToastStore'
 import { useTerminalStore } from './store/useTerminalStore'
 import { fetchMetrics, callProxy } from './lib/api'
+import { MODEL_OPTIONS, modelLabel } from './lib/models'
 import { renderMarkdown } from './lib/markdown'
 import { Plus, Search, Menu, X, Loader2, Check, Zap, Sparkles, Settings } from 'lucide-react'
 import SettingsModal from './components/SettingsModal'
@@ -28,6 +29,7 @@ function greeting() {
 
 function useAppliedTheme() {
   const theme = useSettingsStore((s) => s.theme)
+  
   useEffect(() => {
     const apply = () => {
       let resolved = theme
@@ -112,6 +114,8 @@ function ThinkingBox({ pending }) {
 }
 
 export default function App() {
+    const model = useSettingsStore((s) => s.model)
+  const setModel = useSettingsStore((s) => s.setModel)
   useAppliedTheme()
   const toast = useToastStore((s) => s.push)
   const termLog = useTerminalStore((s) => s.log)
@@ -172,7 +176,7 @@ export default function App() {
 
     let ok, data
     try {
-      const result = await callProxy(prompt)
+    const result = await callProxy(prompt, model)
       ok = result.ok
       data = result.data
     } catch (err) {
@@ -223,6 +227,7 @@ export default function App() {
         tokens_compressed: data.tokens_compressed,
         tokens_compressed: data.tokens_compressed,
         match_type: data.match_type,
+                model: data.model,
       },
     })
   }
@@ -394,7 +399,7 @@ export default function App() {
                               : 'bg-violet/10 text-violet border border-violet/30'
                           }`}
                         >
-                          {m.meta.source === 'cache' ? `⚡ cache hit${m.meta.match_type ? ' · ' + m.meta.match_type : ''}` : '🔮 gemini'}
+                         {m.meta.source === 'cache' ? `⚡ cache hit${m.meta.match_type ? ' · ' + m.meta.match_type : ''}` : `🔮 ${modelLabel(m.meta.model)}`}
                         </span>
                         <span>{m.meta.latency_ms}ms</span>
                         <button onClick={() => handleCopy(m.text)} className="hover:text-text">
@@ -413,6 +418,18 @@ export default function App() {
           </div>
 
           <form onSubmit={handleSend} className="border-t border-border p-3 md:p-4">
+                      <div className="mb-2 flex items-center gap-2 text-xs text-muted">
+            <span>Model:</span>
+            <select
+              value={model}
+              onChange={(e) => setModel(e.target.value)}
+              className="rounded-md border border-border bg-surface px-2 py-1 text-text outline-none"
+            >
+                           {MODEL_OPTIONS.map((m) => (
+                <option key={m.value} value={m.value}>{m.label}</option>
+              ))}
+            </select>
+          </div>
             <div className="max-w-[760px] mx-auto flex gap-2 bg-surface border border-border rounded-2xl px-4 py-2">
               <input
                 value={input}

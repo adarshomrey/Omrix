@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 @RestController
@@ -23,6 +24,8 @@ import java.util.UUID;
 public class ProxyController {
 
     private static final Logger logger = LoggerFactory.getLogger(ProxyController.class);
+        private static final Set<String> ALLOWED_MODELS =
+            Set.of("gemini", "or-nemotron", "or-apodex");
 
     private final CompressorClient compressorClient;
     private final CacheService cacheService;
@@ -47,10 +50,15 @@ public class ProxyController {
             ));
         }
         String prompt = (String) promptObj;
-                String model = body.get("model") instanceof String m && !m.isBlank() ? m.toLowerCase() : "gemini";
-        if (!model.equals("gemini") && !model.equals("openrouter")) {
+
+        String model = "gemini";
+        Object modelObj = body.get("model");
+        if (modelObj instanceof String m && !m.isBlank()) {
+            model = m.toLowerCase();
+        }
+               if (!ALLOWED_MODELS.contains(model)) {
             return ResponseEntity.badRequest().body(Map.of(
-                    "error", "model must be 'gemini' or 'openrouter'"
+                    "error", "model must be one of: " + String.join(", ", ALLOWED_MODELS)
             ));
         }
 
@@ -86,26 +94,25 @@ public class ProxyController {
 
             if (cached.isPresent()) {
                 String response = cached.get().getResponse();
-                // remember this exact phrasing so next time it is instant
                 cacheService.saveExact(compressedPrompt, response);
                 return cacheHit(requestId, startTime, response, compressedPrompt,
                         tokensOriginal, tokensCompressed, "semantic");
             }
 
             // Step 5: cache miss -> LLM (uses original compressed prompt, not normalized)
-                        String llmResponse = compressorClient.generate(compressedPrompt, model);
+            String llmResponse = compressorClient.generate(compressedPrompt, model);
             cacheService.save(new CacheEntry(compressedPrompt, vector, llmResponse));
             cacheService.saveExact(compressedPrompt, llmResponse);
 
             long latency = System.currentTimeMillis() - startTime;
             metricsService.recordCacheMiss(tokensOriginal, tokensCompressed);
-            logger.info("[{}] CACHE MISS -> LLM | tokens {}->{} | latency {}ms",
-                    requestId, tokensOriginal, tokensCompressed, latency);
+            logger.info("[{}] CACHE MISS -> LLM ({}) | tokens {}->{} | latency {}ms",
+                    requestId, model, tokensOriginal, tokensCompressed, latency);
 
             return ResponseEntity.ok(Map.of(
                     "response", llmResponse,
                     "source", "llm",
-                     "model", model,
+                    "model", model,
                     "compressed", compressedPrompt,
                     "tokens_original", tokensOriginal,
                     "tokens_compressed", tokensCompressed,
