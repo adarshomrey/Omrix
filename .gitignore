@@ -25,3 +25,13 @@ replay_pid*
 
 # Environment variables (API keys — NEVER commit)
 .env
+
+# Maven build output
+gateway/target/
+
+# Node / frontend
+frontend/node_modules/
+frontend/dist/
+
+# OS / editor
+.DS_Store
