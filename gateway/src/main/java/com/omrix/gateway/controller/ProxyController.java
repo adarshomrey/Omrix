@@ -49,35 +49,47 @@ public class ProxyController {
         String prompt = (String) promptObj;
 
         try {
-                       Map<String, Object> compressResult = compressorClient.compress(prompt);
+            // Step 1: compress (local regex, no Gemini)
+            Map<String, Object> compressResult = compressorClient.compress(prompt);
             String compressedPrompt = (String) compressResult.get("compressed");
             long tokensOriginal = ((Number) compressResult.get("original_tokens")).longValue();
             long tokensCompressed = ((Number) compressResult.get("compressed_tokens")).longValue();
 
-            String normalizedPrompt = compressorClient.normalize(compressedPrompt);
-            List<Double> vector = compressorClient.embed(normalizedPrompt);
+            // Step 2: exact-match fast path (no Gemini calls at all)
+            Optional<String> exact = cacheService.findExact(compressedPrompt);
+            if (exact.isPresent()) {
+                return cacheHit(requestId, startTime, exact.get(), compressedPrompt,
+                        tokensOriginal, tokensCompressed, "exact");
+            }
 
+            // Step 3: normalize (use cached normalization if we have it)
+            Optional<String> cachedNorm = cacheService.findNormalized(compressedPrompt);
+            String normalizedPrompt;
+            if (cachedNorm.isPresent()) {
+                normalizedPrompt = cachedNorm.get();
+            } else {
+                normalizedPrompt = compressorClient.normalize(compressedPrompt);
+                if (normalizedPrompt != null && !normalizedPrompt.isBlank()) {
+                    cacheService.saveNormalized(compressedPrompt, normalizedPrompt);
+                }
+            }
+
+            // Step 4: embed + semantic search
+            List<Double> vector = compressorClient.embed(normalizedPrompt);
             Optional<CacheEntry> cached = cacheService.findSimilar(vector);
 
             if (cached.isPresent()) {
-                long latency = System.currentTimeMillis() - startTime;
-                metricsService.recordCacheHit(tokensOriginal, tokensCompressed);
-                logger.info("[{}] CACHE HIT | tokens {}->{} | latency {}ms",
-                        requestId, tokensOriginal, tokensCompressed, latency);
-
-                return ResponseEntity.ok(Map.of(
-                        "response", cached.get().getResponse(),
-                        "source", "cache",
-                        "compressed", compressedPrompt,
-                        "tokens_original", tokensOriginal,
-                        "tokens_compressed", tokensCompressed,
-                        "latency_ms", latency,
-                        "request_id", requestId
-                ));
+                String response = cached.get().getResponse();
+                // remember this exact phrasing so next time it is instant
+                cacheService.saveExact(compressedPrompt, response);
+                return cacheHit(requestId, startTime, response, compressedPrompt,
+                        tokensOriginal, tokensCompressed, "semantic");
             }
 
+            // Step 5: cache miss -> LLM (uses original compressed prompt, not normalized)
             String llmResponse = compressorClient.generate(compressedPrompt);
             cacheService.save(new CacheEntry(compressedPrompt, vector, llmResponse));
+            cacheService.saveExact(compressedPrompt, llmResponse);
 
             long latency = System.currentTimeMillis() - startTime;
             metricsService.recordCacheMiss(tokensOriginal, tokensCompressed);
@@ -103,5 +115,25 @@ public class ProxyController {
                     "request_id", requestId
             ));
         }
+    }
+
+    private ResponseEntity<Map<String, Object>> cacheHit(String requestId, long startTime, String response,
+                                                         String compressedPrompt, long tokensOriginal,
+                                                         long tokensCompressed, String matchType) {
+        long latency = System.currentTimeMillis() - startTime;
+        metricsService.recordCacheHit(tokensOriginal, tokensCompressed);
+        logger.info("[{}] CACHE HIT ({}) | tokens {}->{} | latency {}ms",
+                requestId, matchType, tokensOriginal, tokensCompressed, latency);
+
+        return ResponseEntity.ok(Map.of(
+                "response", response,
+                "source", "cache",
+                "match_type", matchType,
+                "compressed", compressedPrompt,
+                "tokens_original", tokensOriginal,
+                "tokens_compressed", tokensCompressed,
+                "latency_ms", latency,
+                "request_id", requestId
+        ));
     }
 }

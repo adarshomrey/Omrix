@@ -6,6 +6,9 @@ import com.omrix.gateway.util.CosineSimilarity;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -16,6 +19,8 @@ public class CacheService {
 
     private static final String CACHE_KEY_PREFIX = "omrix:cache:";
     private static final String CACHE_KEYS_SET = "omrix:cache:keys";
+    private static final String EXACT_KEY_PREFIX = "omrix:exact:";
+    private static final String NORM_KEY_PREFIX = "omrix:norm:";
     private static final double SIMILARITY_THRESHOLD = 0.90;
 
     private final StringRedisTemplate redisTemplate;
@@ -25,6 +30,30 @@ public class CacheService {
         this.redisTemplate = redisTemplate;
         this.objectMapper = new ObjectMapper();
     }
+
+    // ---------- Fast path 1: exact match (no Gemini calls) ----------
+
+    public Optional<String> findExact(String prompt) {
+        String response = redisTemplate.opsForValue().get(EXACT_KEY_PREFIX + hash(prompt));
+        return Optional.ofNullable(response);
+    }
+
+    public void saveExact(String prompt, String response) {
+        redisTemplate.opsForValue().set(EXACT_KEY_PREFIX + hash(prompt), response);
+    }
+
+    // ---------- Fast path 2: normalization cache ----------
+
+    public Optional<String> findNormalized(String prompt) {
+        String normalized = redisTemplate.opsForValue().get(NORM_KEY_PREFIX + hash(prompt));
+        return Optional.ofNullable(normalized);
+    }
+
+    public void saveNormalized(String prompt, String normalized) {
+        redisTemplate.opsForValue().set(NORM_KEY_PREFIX + hash(prompt), normalized);
+    }
+
+    // ---------- Semantic (vector) search ----------
 
     public Optional<CacheEntry> findSimilar(List<Double> vector) {
         Set<String> keys = redisTemplate.opsForSet().members(CACHE_KEYS_SET);
@@ -59,6 +88,19 @@ public class CacheService {
             redisTemplate.opsForSet().add(CACHE_KEYS_SET, key);
         } catch (Exception e) {
             throw new RuntimeException("Failed to save cache entry", e);
+        }
+    }
+
+    // ---------- Helper ----------
+
+    private String hash(String text) {
+        try {
+            String clean = text.trim().toLowerCase();
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] bytes = digest.digest(clean.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(bytes);
+        } catch (Exception e) {
+            throw new RuntimeException("Hashing failed", e);
         }
     }
 }
