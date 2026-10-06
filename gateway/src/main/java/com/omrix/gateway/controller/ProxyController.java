@@ -47,6 +47,12 @@ public class ProxyController {
             ));
         }
         String prompt = (String) promptObj;
+                String model = body.get("model") instanceof String m && !m.isBlank() ? m.toLowerCase() : "gemini";
+        if (!model.equals("gemini") && !model.equals("openrouter")) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "error", "model must be 'gemini' or 'openrouter'"
+            ));
+        }
 
         try {
             // Step 1: compress (local regex, no Gemini)
@@ -87,7 +93,7 @@ public class ProxyController {
             }
 
             // Step 5: cache miss -> LLM (uses original compressed prompt, not normalized)
-            String llmResponse = compressorClient.generate(compressedPrompt);
+                        String llmResponse = compressorClient.generate(compressedPrompt, model);
             cacheService.save(new CacheEntry(compressedPrompt, vector, llmResponse));
             cacheService.saveExact(compressedPrompt, llmResponse);
 
@@ -99,6 +105,7 @@ public class ProxyController {
             return ResponseEntity.ok(Map.of(
                     "response", llmResponse,
                     "source", "llm",
+                     "model", model,
                     "compressed", compressedPrompt,
                     "tokens_original", tokensOriginal,
                     "tokens_compressed", tokensCompressed,

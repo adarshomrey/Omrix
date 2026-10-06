@@ -42,11 +42,14 @@ public class CompressorClient {
         }
                return vector;
     }
-
     public String generate(String prompt) {
+        return generate(prompt, "gemini");
+    }
+
+    public String generate(String prompt, String provider) {
         Map<String, Object> response = webClient.post()
                 .uri("/generate")
-                .bodyValue(Map.of("prompt", prompt))
+                .bodyValue(Map.of("prompt", prompt, "provider", provider))
                 .retrieve()
                 .bodyToMono(Map.class)
                 .block();

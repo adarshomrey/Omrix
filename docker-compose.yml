@@ -11,6 +11,8 @@ services:
     container_name: omrix-compressor
     environment:
       - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
+      - OPENROUTER_MODEL=${OPENROUTER_MODEL:-nvidia/nemotron-3.5-lightning:free}
     ports:
       - "8000:8000"
 
