@@ -52,4 +52,13 @@ public class CompressorClient {
                 .block();
         return (String) response.get("response");
     }
+        public String normalize(String text) {
+        Map<String, Object> response = webClient.post()
+                .uri("/normalize")
+                .bodyValue(Map.of("text", text))
+                .retrieve()
+                .bodyToMono(Map.class)
+                .block();
+        return (String) response.get("normalized");
+    }
 }

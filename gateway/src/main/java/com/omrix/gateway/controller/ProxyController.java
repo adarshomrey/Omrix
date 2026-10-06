@@ -49,12 +49,13 @@ public class ProxyController {
         String prompt = (String) promptObj;
 
         try {
-            Map<String, Object> compressResult = compressorClient.compress(prompt);
+                       Map<String, Object> compressResult = compressorClient.compress(prompt);
             String compressedPrompt = (String) compressResult.get("compressed");
             long tokensOriginal = ((Number) compressResult.get("original_tokens")).longValue();
             long tokensCompressed = ((Number) compressResult.get("compressed_tokens")).longValue();
 
-            List<Double> vector = compressorClient.embed(compressedPrompt);
+            String normalizedPrompt = compressorClient.normalize(compressedPrompt);
+            List<Double> vector = compressorClient.embed(normalizedPrompt);
 
             Optional<CacheEntry> cached = cacheService.findSimilar(vector);
 
