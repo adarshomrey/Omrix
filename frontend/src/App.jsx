@@ -193,7 +193,7 @@ export default function App() {
 
        termLog(`compress   ${data.tokens_original} → ${data.tokens_compressed} tokens`)
     if (data.source === 'cache') {
-      termLog(`cache      HIT · ${data.latency_ms}ms · $0.00`, 'ok')
+     termLog(`cache      HIT (${data.match_type || 'semantic'}) · ${data.latency_ms}ms · $0.00`, 'ok')
     } else {
       termLog(`cache      MISS · gemini ${(data.latency_ms / 1000).toFixed(1)}s`, 'miss')
     }
@@ -202,7 +202,7 @@ export default function App() {
     
     const steps = [
       `Compressing prompt (${data.tokens_original ?? '?'} → ${data.tokens_compressed ?? '?'} tokens)`,
-      'Searching semantic cache…',
+      data.match_type === 'exact' ? 'Exact match found, skipping embedding' : 'Searching semantic cache…',
       data.source === 'cache' ? 'Match found — returning cached response' : 'No match — calling Gemini API…',
     ]
 
@@ -221,6 +221,8 @@ export default function App() {
         latency_ms: data.latency_ms,
         tokens_original: data.tokens_original,
         tokens_compressed: data.tokens_compressed,
+        tokens_compressed: data.tokens_compressed,
+        match_type: data.match_type,
       },
     })
   }
@@ -392,7 +394,7 @@ export default function App() {
                               : 'bg-violet/10 text-violet border border-violet/30'
                           }`}
                         >
-                          {m.meta.source === 'cache' ? '⚡ cache hit' : '🔮 gemini'}
+                          {m.meta.source === 'cache' ? `⚡ cache hit${m.meta.match_type ? ' · ' + m.meta.match_type : ''}` : '🔮 gemini'}
                         </span>
                         <span>{m.meta.latency_ms}ms</span>
                         <button onClick={() => handleCopy(m.text)} className="hover:text-text">
