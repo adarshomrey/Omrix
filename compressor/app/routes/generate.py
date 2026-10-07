@@ -2,7 +2,7 @@ from typing import Optional
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
-from app.services.llm_service import generate_response, SUPPORTED_PROVIDERS
+from app.services.llm_service import generate_with_fallback, SUPPORTED_PROVIDERS
 
 router = APIRouter()
 
@@ -14,6 +14,7 @@ class GenerateRequest(BaseModel):
 
 class GenerateResponse(BaseModel):
     response: str
+    used: Optional[str] = None
 
 
 @router.post("/generate", response_model=GenerateResponse)
@@ -25,7 +26,7 @@ def generate(request: GenerateRequest):
             detail=f"provider must be one of: {', '.join(SUPPORTED_PROVIDERS)}",
         )
     try:
-        result = generate_response(request.prompt, provider)
-        return GenerateResponse(response=result)
+        text, used = generate_with_fallback(request.prompt, provider)
+        return GenerateResponse(response=text, used=used)
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

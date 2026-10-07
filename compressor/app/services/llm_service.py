@@ -17,6 +17,10 @@ RETRY_DELAY_SECONDS = 2
 
 SUPPORTED_PROVIDERS = ("gemini",) + tuple(MODELS.keys())
 
+# Pehla provider fail ho to ye try hoga
+FALLBACK_FOR_GEMINI = "or-apodex"
+FALLBACK_FOR_OPENROUTER = "gemini"
+
 
 def generate_gemini(prompt: str) -> str:
     if not _api_key:
@@ -49,14 +53,50 @@ def generate_gemini(prompt: str) -> str:
                 ) from last_error
 
 
-def generate_response(prompt: str, provider: str = "gemini") -> str:
-    provider = (provider or "gemini").lower()
-
+def _call(prompt: str, provider: str) -> str:
     if provider == "gemini":
         return generate_gemini(prompt)
     if provider in MODELS:
         return generate_openrouter(prompt, provider)
-
     raise ValueError(
         f"Unknown provider '{provider}'. Supported: {', '.join(SUPPORTED_PROVIDERS)}"
     )
+
+
+def generate_with_fallback(prompt: str, provider: str = "gemini") -> tuple[str, str]:
+    """
+    Chune hue provider ko try karta hai. Fail ho to fallback provider try karta hai.
+    Returns (response_text, provider_jo_asal_mein_chala).
+    """
+    provider = (provider or "gemini").lower()
+
+    if provider not in SUPPORTED_PROVIDERS:
+        raise ValueError(
+            f"Unknown provider '{provider}'. Supported: {', '.join(SUPPORTED_PROVIDERS)}"
+        )
+
+    try:
+        return _call(prompt, provider), provider
+    except Exception as primary_error:
+        fallback = (
+            FALLBACK_FOR_GEMINI if provider == "gemini" else FALLBACK_FOR_OPENROUTER
+        )
+        if fallback == provider:
+            raise
+        logger.warning(
+            f"{provider} failed ({type(primary_error).__name__}), "
+            f"falling back to {fallback}"
+        )
+        try:
+            return _call(prompt, fallback), fallback
+        except Exception as fallback_error:
+            raise RuntimeError(
+                f"Both {provider} and {fallback} failed. "
+                f"{provider}: {primary_error} | {fallback}: {fallback_error}"
+            ) from fallback_error
+
+
+def generate_response(prompt: str, provider: str = "gemini") -> str:
+    """Purana interface (sirf text), taaki baaki code na toote."""
+    text, _ = generate_with_fallback(prompt, provider)
+    return text
