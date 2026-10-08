@@ -10,6 +10,8 @@ import { Plus, Search, Menu, X, Loader2, Check, Zap, Sparkles, Settings } from '
 import SettingsModal from './components/SettingsModal'
 import Toasts from './components/Toasts'
 import TerminalPanel from './components/TerminalPanel'
+import LatencyChart from './components/LatencyChart'
+import { useLatencyStore } from './store/useLatencyStore'
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -207,7 +209,8 @@ export default function App() {
     } else {
       termLog(`cache      MISS · gemini ${(data.latency_ms / 1000).toFixed(1)}s`, 'miss')
     }
-        const preview = data.response.replace(/\n/g, ' ').slice(0, 70)
+        useLatencyStore.getState().addPoint({ ms: data.latency_ms, source: data.source })   
+    const preview = data.response.replace(/\n/g, ' ').slice(0, 70)
     termLog(`← 200 OK · response: "${preview}${data.response.length > 70 ? '…' : ''}"`)     
     
     const steps = [
@@ -347,6 +350,7 @@ export default function App() {
           </div>
 
           <div className="flex-1 md:hidden" />
+          <LatencyChart />
           <UsageWidget />
         </aside>
 
