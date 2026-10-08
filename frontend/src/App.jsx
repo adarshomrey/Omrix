@@ -48,7 +48,7 @@ function useAppliedTheme() {
 }
 
 function UsageWidget() {
-  const [usage, setUsage] = useState({ tokensSavedTotal: 0, cacheHitRatePercent: 0, totalRequests: 0 })
+  const [usage, setUsage] = useState({ tokensSavedTotal: 0, cacheHitRatePercent: 0, totalRequests: 0, estimatedCostSavedUsd: 0, projectedSavingsPer1000Usd: 0 })
 
   useEffect(() => {
     const poll = async () => {
@@ -66,6 +66,12 @@ function UsageWidget() {
       <div className="text-[11px] font-mono uppercase tracking-wide text-muted mb-2">Usage &amp; Savings</div>
       <div className="text-2xl font-mono font-semibold text-gold">{(usage.tokensSavedTotal || 0).toLocaleString()}</div>
       <div className="text-[11px] text-muted mb-2">tokens saved</div>
+              <div className="text-xl font-mono font-semibold text-gold mt-1">${(usage.estimatedCostSavedUsd || 0).toFixed(5)}</div>
+        <div className="text-[11px] text-muted mb-2">$ saved (estimated)</div>
+        <div className="flex justify-between text-xs mt-2">
+          <span className="text-muted">Projected / 1000 req</span>
+          <span className="font-mono">${(usage.projectedSavingsPer1000Usd || 0).toFixed(2)}</span>
+        </div>
       <div className="flex justify-between text-xs mt-2">
         <span className="text-muted">Cache hit rate</span>
         <span className="font-mono">{(usage.cacheHitRatePercent || 0).toFixed(1)}%</span>

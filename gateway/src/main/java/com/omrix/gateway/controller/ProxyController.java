@@ -107,7 +107,7 @@ public class ProxyController {
             cacheService.saveExact(compressedPrompt, llmResponse);
 
             long latency = System.currentTimeMillis() - startTime;
-            metricsService.recordCacheMiss(tokensOriginal, tokensCompressed);
+            metricsService.recordCacheMiss(tokensOriginal, tokensCompressed, usedModel, llmResponse.length());
             logger.info("[{}] CACHE MISS -> LLM ({}) | tokens {}->{} | latency {}ms",
                     requestId, model, tokensOriginal, tokensCompressed, latency);
 
@@ -137,7 +137,7 @@ public class ProxyController {
                                                          String compressedPrompt, long tokensOriginal,
                                                          long tokensCompressed, String matchType) {
         long latency = System.currentTimeMillis() - startTime;
-        metricsService.recordCacheHit(tokensOriginal, tokensCompressed);
+                metricsService.recordCacheHit(tokensOriginal, tokensCompressed, "cache", response.length());
         logger.info("[{}] CACHE HIT ({}) | tokens {}->{} | latency {}ms",
                 requestId, matchType, tokensOriginal, tokensCompressed, latency);
 
