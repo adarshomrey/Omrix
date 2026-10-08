@@ -100,7 +100,9 @@ public class ProxyController {
             }
 
             // Step 5: cache miss -> LLM (uses original compressed prompt, not normalized)
-            String llmResponse = compressorClient.generate(compressedPrompt, model);
+                      CompressorClient.GenResult gen = compressorClient.generateWithUsed(compressedPrompt, model);
+            String llmResponse = gen.response();
+            String usedModel = gen.used();
             cacheService.save(new CacheEntry(compressedPrompt, vector, llmResponse));
             cacheService.saveExact(compressedPrompt, llmResponse);
 
@@ -112,7 +114,7 @@ public class ProxyController {
             return ResponseEntity.ok(Map.of(
                     "response", llmResponse,
                     "source", "llm",
-                    "model", model,
+                    "model", usedModel,
                     "compressed", compressedPrompt,
                     "tokens_original", tokensOriginal,
                     "tokens_compressed", tokensCompressed,

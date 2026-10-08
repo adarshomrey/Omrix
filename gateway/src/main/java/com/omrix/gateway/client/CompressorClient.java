@@ -46,14 +46,23 @@ public class CompressorClient {
         return generate(prompt, "gemini");
     }
 
+       public record GenResult(String response, String used) {}
+
     public String generate(String prompt, String provider) {
+        return generateWithUsed(prompt, provider).response();
+    }
+
+    public GenResult generateWithUsed(String prompt, String provider) {
         Map<String, Object> response = webClient.post()
                 .uri("/generate")
                 .bodyValue(Map.of("prompt", prompt, "provider", provider))
                 .retrieve()
                 .bodyToMono(Map.class)
                 .block();
-        return (String) response.get("response");
+        String text = (String) response.get("response");
+        Object usedObj = response.get("used");
+        String used = usedObj instanceof String s && !s.isBlank() ? s : provider;
+        return new GenResult(text, used);
     }
         public String normalize(String text) {
         Map<String, Object> response = webClient.post()
