@@ -209,7 +209,7 @@ export default function App() {
     if (data.source === 'cache') {
      termLog(`cache      HIT (${data.match_type || 'semantic'}) · ${data.latency_ms}ms · $0.00`, 'ok')
     } else {
-      termLog(`cache      MISS · gemini ${(data.latency_ms / 1000).toFixed(1)}s`, 'miss')
+          termLog(`cache      MISS · ${data.model || 'gemini'} ${(data.latency_ms / 1000).toFixed(1)}s`, 'miss')
     }
         useLatencyStore.getState().addPoint({ ms: data.latency_ms, source: data.source })   
         useRequestLogStore.getState().addEntry({ prompt: data.compressed, source: data.source, match_type: data.match_type, model: data.model, latency_ms: data.latency_ms, tokens_original: data.tokens_original, tokens_compressed: data.tokens_compressed })
