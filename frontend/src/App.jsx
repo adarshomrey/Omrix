@@ -12,6 +12,8 @@ import Toasts from './components/Toasts'
 import TerminalPanel from './components/TerminalPanel'
 import LatencyChart from './components/LatencyChart'
 import { useLatencyStore } from './store/useLatencyStore'
+import RequestLogs from './components/RequestLogs'
+import { useRequestLogStore } from './store/useRequestLogStore'
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -210,6 +212,8 @@ export default function App() {
       termLog(`cache      MISS · gemini ${(data.latency_ms / 1000).toFixed(1)}s`, 'miss')
     }
         useLatencyStore.getState().addPoint({ ms: data.latency_ms, source: data.source })   
+        useRequestLogStore.getState().addEntry({ prompt: data.compressed, source: data.source, match_type: data.match_type, model: data.model, latency_ms: data.latency_ms, tokens_original: data.tokens_original, tokens_compressed: data.tokens_compressed })
+         
     const preview = data.response.replace(/\n/g, ' ').slice(0, 70)
     termLog(`← 200 OK · response: "${preview}${data.response.length > 70 ? '…' : ''}"`)     
     
@@ -350,6 +354,7 @@ export default function App() {
           </div>
 
           <div className="flex-1 md:hidden" />
+          <RequestLogs />
           <LatencyChart />
           <UsageWidget />
         </aside>
