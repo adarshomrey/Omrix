@@ -91,6 +91,35 @@ public class CacheService {
         return Optional.ofNullable(best);
     }
 
+       // Answer reuse ke liye: threshold (0.90) se kam, par related purani entry
+    public Optional<CacheEntry> findRelated(List<Double> vector, double minSimilarity) {
+        Set<String> keys = redisTemplate.opsForZSet().range(CACHE_INDEX, 0, -1);
+        if (keys == null || keys.isEmpty()) {
+            return Optional.empty();
+        }
+
+        CacheEntry best = null;
+        double bestSimilarity = -1;
+
+        for (String key : keys) {
+            String json = redisTemplate.opsForValue().get(key);
+            if (json == null) {
+                continue;
+            }
+            try {
+                CacheEntry entry = objectMapper.readValue(json, CacheEntry.class);
+                double similarity = CosineSimilarity.compute(vector, entry.getVector());
+                if (similarity >= minSimilarity && similarity > bestSimilarity) {
+                    best = entry;
+                    bestSimilarity = similarity;
+                }
+            } catch (Exception e) {
+                // skip malformed entries
+            }
+        }
+
+        return Optional.ofNullable(best);
+    }
     public void save(CacheEntry entry) {
         try {
             String key = CACHE_KEY_PREFIX + UUID.randomUUID();

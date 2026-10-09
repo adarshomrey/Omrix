@@ -99,6 +99,40 @@ public class ProxyController {
                         tokensOriginal, tokensCompressed, "semantic");
             }
 
+                   // Step 4b: answer reuse (naya sawal purane jawab ke andar ho sakta hai)
+        Optional<CacheEntry> related = cacheService.findRelated(vector, 0.60);
+        if (related.isPresent()) {
+            try {
+                String reusePrompt = "Answer the question using ONLY the text below. "
+                        + "If the text does not contain enough information to answer, reply with exactly: NOT_ENOUGH\n\n"
+                        + "TEXT:\n" + related.get().getResponse()
+                        + "\n\nQUESTION:\n" + compressedPrompt;
+                CompressorClient.GenResult reuse = compressorClient.generateWithUsed(reusePrompt, model);
+                String reuseAnswer = reuse.response();
+                if (reuseAnswer != null && !reuseAnswer.isBlank() && !reuseAnswer.contains("NOT_ENOUGH")) {
+                    cacheService.save(new CacheEntry(compressedPrompt, vector, reuseAnswer));
+                    cacheService.saveExact(compressedPrompt, reuseAnswer);
+                    long reuseLatency = System.currentTimeMillis() - startTime;
+                    metricsService.recordCacheMiss(tokensOriginal, tokensCompressed, reuse.used(), reuseAnswer.length());
+                    logger.info("[{}] REUSE -> answered from related cached answer ({}) | latency {}ms",
+                            requestId, reuse.used(), reuseLatency);
+                    return ResponseEntity.ok(Map.of(
+                            "response", reuseAnswer,
+                            "source", "llm",
+                            "match_type", "reuse",
+                            "model", reuse.used(),
+                            "compressed", compressedPrompt,
+                            "tokens_original", tokensOriginal,
+                            "tokens_compressed", tokensCompressed,
+                            "latency_ms", reuseLatency,
+                            "request_id", requestId
+                    ));
+                }
+                logger.info("[{}] REUSE: related answer not enough, doing full LLM call", requestId);
+            } catch (Exception e) {
+                logger.warn("[{}] REUSE failed, falling back to full LLM call: {}", requestId, e.getMessage());
+            }
+        }
             // Step 5: cache miss -> LLM (uses original compressed prompt, not normalized)
                       CompressorClient.GenResult gen = compressorClient.generateWithUsed(compressedPrompt, model);
             String llmResponse = gen.response();
