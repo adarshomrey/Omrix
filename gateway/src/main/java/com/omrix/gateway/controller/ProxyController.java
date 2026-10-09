@@ -113,7 +113,7 @@ public class ProxyController {
                     cacheService.save(new CacheEntry(compressedPrompt, vector, reuseAnswer));
                     cacheService.saveExact(compressedPrompt, reuseAnswer);
                     long reuseLatency = System.currentTimeMillis() - startTime;
-                    metricsService.recordCacheMiss(tokensOriginal, tokensCompressed, reuse.used(), reuseAnswer.length());
+                    metricsService.recordReuse(tokensOriginal, tokensCompressed, related.get().getResponse().length(), reuseAnswer.length());
                     logger.info("[{}] REUSE -> answered from related cached answer ({}) | latency {}ms",
                             requestId, reuse.used(), reuseLatency);
                     return ResponseEntity.ok(Map.of(

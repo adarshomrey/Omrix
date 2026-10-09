@@ -8,33 +8,32 @@ import java.util.concurrent.atomic.DoubleAdder;
 @Service
 public class MetricsService {
 
-    // ====== PRICES (USD per 1 million tokens) ======
-    // ai.google.dev/gemini-api/docs/pricing se gemini-3.5-flash-lite ka
-    // paid-tier price dekh kar ye 2 numbers badlo. Example format: 0.10
-       private static final double INPUT_PRICE_PER_M = 0.30;
-      private static final double OUTPUT_PRICE_PER_M = 2.50;
-    // OpenRouter free models bhi isi "equivalent price" pe estimate honge.
+    // USD per 1 million tokens (gemini-3.5-flash-lite, paid tier)
+    private static final double INPUT_PRICE_PER_M = 0.30;
+    private static final double OUTPUT_PRICE_PER_M = 2.50;
 
     private final AtomicLong totalRequests = new AtomicLong(0);
     private final AtomicLong cacheHits = new AtomicLong(0);
     private final AtomicLong cacheMisses = new AtomicLong(0);
+    private final AtomicLong reuseCount = new AtomicLong(0);
     private final AtomicLong tokensOriginalTotal = new AtomicLong(0);
     private final AtomicLong tokensCompressedTotal = new AtomicLong(0);
     private final AtomicLong cacheHitTokensSaved = new AtomicLong(0);
+    private final AtomicLong cacheHitOutputTokensSaved = new AtomicLong(0);
 
     private final DoubleAdder costWithoutOmrix = new DoubleAdder();
     private final DoubleAdder costWithOmrix = new DoubleAdder();
 
     // ---- Purane methods (compat) ----
     public void recordCacheHit(long tokensOriginal, long tokensCompressed) {
-        recordCacheHit(tokensOriginal, tokensCompressed, "gemini", 0);
+        recordCacheHit(tokensOriginal, tokensCompressed, "cache", 0);
     }
 
     public void recordCacheMiss(long tokensOriginal, long tokensCompressed) {
         recordCacheMiss(tokensOriginal, tokensCompressed, "gemini", 0);
     }
 
-    // ---- Naye methods (model + response length ke saath) ----
+    // ---- Cache hit: poora LLM call bacha ----
     public void recordCacheHit(long tokensOriginal, long tokensCompressed,
                                String model, long responseChars) {
         totalRequests.incrementAndGet();
@@ -44,11 +43,12 @@ public class MetricsService {
         cacheHitTokensSaved.addAndGet(tokensCompressed);
 
         long outTokens = responseChars / 4;
-        // Bina Omrix ke: original input + output dena padta
+        cacheHitOutputTokensSaved.addAndGet(outTokens);
         costWithoutOmrix.add(costOf(tokensOriginal, outTokens));
         // Omrix ke saath: cache hit = $0
     }
 
+    // ---- Cache miss: normal LLM call ----
     public void recordCacheMiss(long tokensOriginal, long tokensCompressed,
                                 String model, long responseChars) {
         totalRequests.incrementAndGet();
@@ -59,6 +59,24 @@ public class MetricsService {
         long outTokens = responseChars / 4;
         costWithoutOmrix.add(costOf(tokensOriginal, outTokens));
         costWithOmrix.add(costOf(tokensCompressed, outTokens));
+    }
+
+    // ---- Answer reuse: chhoti call, purane jawab se ----
+    // Estimate: poora fresh jawab purane jawab jitna lamba hota.
+    public void recordReuse(long tokensOriginal, long tokensCompressed,
+                            long relatedAnswerChars, long reuseAnswerChars) {
+        totalRequests.incrementAndGet();
+        cacheMisses.incrementAndGet();
+        reuseCount.incrementAndGet();
+        tokensOriginalTotal.addAndGet(tokensOriginal);
+        tokensCompressedTotal.addAndGet(tokensCompressed);
+
+        long relatedTokens = relatedAnswerChars / 4;
+        long reuseOutTokens = reuseAnswerChars / 4;
+        // Bina Omrix: original prompt + poora fresh jawab
+        costWithoutOmrix.add(costOf(tokensOriginal, relatedTokens));
+        // Omrix ke saath: compressed prompt + purana jawab (input) + chhota jawab (output)
+        costWithOmrix.add(costOf(tokensCompressed + relatedTokens, reuseOutTokens));
     }
 
     private double costOf(long inputTokens, long outputTokens) {
@@ -78,7 +96,8 @@ public class MetricsService {
 
         long compressionSaved = tokOrig - tokComp;
         long fullyAvoided = cacheHitTokensSaved.get();
-        long tokensSaved = compressionSaved + fullyAvoided;
+        long outputAvoided = cacheHitOutputTokensSaved.get();
+        long tokensSaved = compressionSaved + fullyAvoided + outputAvoided;
 
         double without = costWithoutOmrix.sum();
         double with = costWithOmrix.sum();
@@ -88,7 +107,7 @@ public class MetricsService {
 
         return new MetricsSnapshot(total, hits, misses, hitRate, tokOrig, tokComp,
                 compressionPct, saved, tokensSaved, without, with,
-                projectedPer1000, pricesConfigured);
+                projectedPer1000, pricesConfigured, reuseCount.get());
     }
 
     public record MetricsSnapshot(
@@ -104,6 +123,7 @@ public class MetricsService {
             double costWithoutOmrixUsd,
             double costWithOmrixUsd,
             double projectedSavingsPer1000Usd,
-            boolean pricesConfigured
+            boolean pricesConfigured,
+            long reuseCount
     ) {}
 }
