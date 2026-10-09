@@ -357,6 +357,9 @@ export default function App() {
           <RequestLogs />
           <LatencyChart />
           <UsageWidget />
+                    <div className="mx-3 mb-3 text-center text-[13px] font-mono font-semibold text-gold">
+            Redis · Spring Boot · FastAPI · Gemini
+          </div>
         </aside>
 
         <main className="flex-1 flex flex-col min-w-0">
