@@ -414,7 +414,7 @@ export default function App() {
                               : 'bg-violet/10 text-violet border border-violet/30'
                           }`}
                         >
-                         {m.meta.source === 'cache' ? `⚡ cache hit${m.meta.match_type ? ' · ' + m.meta.match_type : ''}` : `🔮 ${modelLabel(m.meta.model)}`}
+                         {m.meta.source === 'cache' ? `⚡ Redis cache hit${m.meta.match_type ? ' · ' + m.meta.match_type : ''}` : `🔮 ${modelLabel(m.meta.model)}`}
                         </span>
                         <span>{m.meta.latency_ms}ms</span>
                         <button onClick={() => handleCopy(m.text)} className="hover:text-text">
