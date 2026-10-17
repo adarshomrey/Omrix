@@ -89,7 +89,7 @@ The app is now available at `http://localhost:8080`.
 To open the app from another device, such as a phone on mobile data, install [`cloudflared`](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) and run this in a **new terminal**:
 
 ```bash
-cloudflared tunnel --url http://localhost:8080
+~/cloudflared tunnel --url http://localhost:8080
 ```
 
 After a few seconds a link like `https://<random-words>.trycloudflare.com` appears in the output. Open that link in any browser.
